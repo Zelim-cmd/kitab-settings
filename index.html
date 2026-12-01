@@ -75,7 +75,8 @@
   }
 
   function decodeHash() {
-    const raw = (location.hash || "").replace(/^#/, "");
+    // Telegram дописывает к адресу свои данные: «#наши-значения?tgWebAppData=…» — берём только наше, до «?» или «&»
+    const raw = (location.hash || "").replace(/^#/, "").split(/[?&]/)[0].replace(/=+$/, "");
     if (!raw) return null;
     try {
       let b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
