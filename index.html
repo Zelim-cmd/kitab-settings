@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Настройки бота</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #efeff4);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8a8e);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line: rgba(128, 128, 128, 0.22);
+    --off: rgba(128, 128, 128, 0.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tg]) { --bg: #000000; --card: #1c1c1e; --text: #f2f2f7; --hint: #8e8e93; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px 16px 96px; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--hint);
+    margin: 22px 4px 6px; }
+  .card { background: var(--card); border-radius: 12px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .text { flex: 1; min-width: 0; }
+  .label { font-weight: 500; overflow-wrap: anywhere; }
+  .about { color: var(--hint); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+  .changed .label::after { content: " •"; color: var(--accent); }
+  /* переключатель */
+  .switch { position: relative; flex: none; width: 51px; height: 31px; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .track { position: absolute; inset: 0; border-radius: 31px; background: var(--off); transition: background .2s; }
+  .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(20px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* варианты */
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button, .chip { flex: 1 1 auto; min-width: 56px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: transparent; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+  .seg button[aria-pressed="true"], .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text);
+    border-color: var(--accent); }
+  .note { margin: 12px 4px; padding: 10px 12px; border-radius: 10px; background: var(--card); color: var(--hint); font-size: 14px; }
+  .note.warn { color: var(--text); border-left: 3px solid #e0a100; }
+  #save { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 608px; margin: 0 auto; padding: 14px;
+    border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600;
+    display: none; cursor: pointer; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<button id="save" type="button">Сохранить</button>
+<script>
+(function () {
+  "use strict";
+  const SCHEMA = {"version": 1, "cities": ["Джидда", "Мекка", "Медина", "Эр-Рияд", "Таиф", "Даммам", "Касим", "Бурайда", "Хаиль"], "sections": [{"id": "deals", "title": "🔥 Находки и цены", "items": [{"name": "ratio", "kind": "choice", "label": "Выгодно — не дороже", "about": "цена не выше этой доли от обычной", "only_if": null, "options": [[0.5, "50%"], [0.6, "60%"], [0.7, "70%"]]}, {"name": "min_saving", "kind": "choice", "label": "Экономия от", "about": "и дешевле обычной хотя бы на столько", "only_if": null, "options": [[10, "10 ﷼"], [15, "15 ﷼"], [25, "25 ﷼"]]}, {"name": "free", "kind": "toggle", "label": "Бесплатные книги", "about": "присылать «مجانا», «وقف»", "only_if": null, "options": []}, {"name": "autofree", "kind": "toggle", "label": "Бронировать бесплатные сразу", "about": "бот сам пишет «ح» под бесплатной книгой в группах, где вы есть", "only_if": null, "options": []}, {"name": "batch", "kind": "toggle", "label": "Находки продавца вместе", "about": "находки одного продавца за полчаса — одним сообщением", "only_if": null, "options": []}, {"name": "max_price", "kind": "choice", "label": "Все книги до", "about": "присылать все объявления не дороже (выкл — не присылать)", "only_if": null, "options": [[0, "выкл"], [10, "10"], [20, "20"], [30, "30"], [50, "50"]]}, {"name": "digest", "kind": "toggle", "label": "Фильтр по цене — сводкой", "about": "одной сводкой в день, а не каждое объявление", "only_if": "max_price", "options": []}, {"name": "digest_time", "kind": "choice", "label": "Время сводки", "about": "во сколько присылать сводку", "only_if": "digest", "options": [["09:00", "9:00"], ["14:00", "14:00"], ["21:00", "21:00"]]}, {"name": "scope", "kind": "choice", "label": "Где искать", "about": "все группы или только папка «Автоответ»", "only_if": null, "options": [["all", "все группы"], ["folder", "моя папка"]]}, {"name": "cities", "kind": "cities", "label": "Города", "about": "откуда присылать находки (подписки — из любого города)", "only_if": null, "options": []}, {"name": "flip", "kind": "toggle", "label": "Перепродажа", "about": "цены продажи, склад, отчёт по пятницам", "only_if": null, "options": []}]}, {"id": "photo", "title": "📷 Фото", "items": [{"name": "gemini", "kind": "toggle", "label": "Gemini читает фото", "about": "бесплатно читает все фото-объявления; название — в базу с «📷»", "only_if": null, "options": []}, {"name": "photo_read", "kind": "toggle", "label": "Claude читает фото", "about": "когда лимит Gemini кончился — до 30 в день, тратит подписку", "only_if": null, "options": []}, {"name": "photo_ocr", "kind": "toggle", "label": "Mac читает фото", "about": "бесплатно, только для поиска, с пометкой «сверьте»", "only_if": null, "options": []}, {"name": "report_photos", "kind": "choice", "label": "Фото в разборе книги", "about": "у скольких лучших объявлений ИИ сразу смотрит фото", "only_if": null, "options": [[5, "5"], [3, "3"], [0, "по кнопке"]]}]}, {"id": "rare", "title": "🔍 Редкие книги", "items": [{"name": "web_card", "kind": "toggle", "label": "Искать в интернете", "about": "книги нет в Шамиле — ИИ ищет точное название и автора (один раз на книгу)", "only_if": null, "options": []}, {"name": "unpriced", "kind": "toggle", "label": "Посты без цены", "about": "пост «السعر على الخاص», где названа книга подписки или разбора, — тоже находка", "only_if": null, "options": []}, {"name": "old_posts", "kind": "toggle", "label": "Старые объявления", "about": "редкая книга — блок «Выставляли раньше» (до года назад)", "only_if": null, "options": []}, {"name": "haraj", "kind": "toggle", "label": "Haraj", "about": "объявления в разборе и раз в час по подпискам; кнопка «🔎 Haraj»", "only_if": null, "options": []}, {"name": "x_button", "kind": "toggle", "label": "Кнопка X", "about": "готовый поиск книги в X (Твиттере)", "only_if": null, "options": []}, {"name": "wanted_text", "kind": "toggle", "label": "Кнопка «مطلوب»", "about": "книги нет в продаже — готовый текст для групп (выкладываете сами)", "only_if": null, "options": []}, {"name": "who_has", "kind": "toggle", "label": "Кто может её иметь", "about": "продавцы, которые выставляли похожие книги, и готовый вопрос (пишете сами)", "only_if": null, "options": []}, {"name": "photo_unpriced", "kind": "toggle", "label": "Книги на фото", "about": "фото, где несколько книг или нет цены: Gemini ищет на них книги подписок и разбора", "only_if": null, "options": []}]}, {"id": "notify", "title": "🔔 Уведомления", "items": [{"name": "quiet", "kind": "toggle", "label": "Ночью без звука", "about": "с 23:00 до 07:00 сообщения приходят тихо", "only_if": null, "options": []}, {"name": "remind", "kind": "toggle", "label": "Напоминать о бронях", "about": "утром — о незабранных бронях", "only_if": null, "options": []}, {"name": "morning", "kind": "toggle", "label": "Утренняя сводка", "about": "в 08:00: подписки, кто из продавцов ждёт ответа, что забрать", "only_if": null, "options": []}]}, {"id": "ai", "title": "💬 ИИ и продавцы", "items": [{"name": "voice", "kind": "toggle", "label": "Отвечать и голосом", "about": "на ваше голосовое агент отвечает текстом и голосом", "only_if": null, "options": []}, {"name": "seller_chats", "kind": "toggle", "label": "Ответы продавцов", "about": "продавец ответил в личке — перевод и готовый ответ (отправка — только вашей кнопкой)", "only_if": null, "options": []}]}, {"id": "mac", "title": "💤 Mac", "items": [{"name": "mac_warn", "kind": "toggle", "label": "Крышка и батарея", "about": "предупреждать, что Mac перестал следить за группами: закрыта крышка, садится батарея", "only_if": null, "options": []}]}]};
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
+  const app = document.getElementById("app");
+  const saveBtn = document.getElementById("save");
+
+  if (inTelegram) {
+    document.documentElement.setAttribute("data-tg", "1");
+    tg.ready();
+    tg.expand();
+  }
+
+  function decodeHash() {
+    const raw = (location.hash || "").replace(/^#/, "");
+    if (!raw) return null;
+    try {
+      let b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "text") node.textContent = v;
+      else if (k === "class") node.className = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children || []) node.appendChild(c);
+    return node;
+  }
+
+  function note(text, warn) {
+    app.appendChild(el("div", { class: "note" + (warn ? " warn" : ""), text: text }));
+  }
+
+  const packed = decodeHash();
+  const initial = packed && packed.v ? packed.v : null;
+  const current = initial ? JSON.parse(JSON.stringify(initial)) : {};
+  const rows = {};  // имя → строка (для «изменено» и скрытия зависимых)
+
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+  function changes() {
+    const out = {};
+    for (const k of Object.keys(current)) if (!same(current[k], initial[k])) out[k] = current[k];
+    return out;
+  }
+
+  function refresh() {
+    const ch = changes();
+    const n = Object.keys(ch).length;
+    for (const [name, row] of Object.entries(rows)) {
+      row.classList.toggle("changed", name in ch);
+      const dep = row.getAttribute("data-only-if");
+      if (dep) row.classList.toggle("hidden", !current[dep]);
+    }
+    const label = n ? "Сохранить (" + n + ")" : "Сохранить";
+    if (inTelegram && tg.MainButton) {
+      tg.MainButton.setText(label);
+      if (n) tg.MainButton.show(); else tg.MainButton.hide();
+    } else {
+      saveBtn.textContent = label;
+      saveBtn.style.display = n ? "block" : "none";
+    }
+  }
+
+  function save() {
+    const ch = changes();
+    if (!Object.keys(ch).length) return;
+    const data = JSON.stringify({ v: SCHEMA.version, set: ch });
+    if (inTelegram) {
+      tg.sendData(data);  // Telegram закроет страницу, бот ответит «✅ Сохранено»
+    } else {
+      note("Сохранить можно только из Telegram — кнопка «🎛 Панель» в меню бота.", true);
+    }
+  }
+
+  function toggleRow(item) {
+    const input = el("input", { type: "checkbox", role: "switch", "aria-label": item.label });
+    input.checked = !!current[item.name];
+    input.addEventListener("change", function () {
+      current[item.name] = input.checked;
+      if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+      refresh();
+    });
+    return el("label", { class: "row" }, [
+      el("div", { class: "text" }, [el("div", { class: "label", text: item.label }),
+                                    el("div", { class: "about", text: item.about })]),
+      el("span", { class: "switch" }, [input, el("span", { class: "track" })]),
+    ]);
+  }
+
+  function choiceRow(item) {
+    const seg = el("div", { class: "seg", role: "group", "aria-label": item.label });
+    const known = item.options.some(function (o) { return same(o[0], current[item.name]); });
+    const buttons = item.options.map(function (o) {
+      const b = el("button", { type: "button", text: o[1], "aria-pressed": String(same(o[0], current[item.name])) });
+      b.addEventListener("click", function () {
+        current[item.name] = o[0];
+        for (const x of buttons) x.setAttribute("aria-pressed", String(x === b));
+        refresh();
+      });
+      return b;
+    });
+    buttons.forEach(function (b) { seg.appendChild(b); });
+    const about = item.about + (known ? "" : " (сейчас: " + current[item.name] + ")");
+    return el("div", { class: "row stack" }, [
+      el("div", { class: "text" }, [el("div", { class: "label", text: item.label }), el("div", { class: "about", text: about })]),
+      seg,
+    ]);
+  }
+
+  function citiesRow(item) {
+    const seg = el("div", { class: "seg", role: "group", "aria-label": item.label });
+    const all = el("button", { type: "button", class: "chip", text: "Все" });
+    const chips = SCHEMA.cities.map(function (c) { return el("button", { type: "button", class: "chip", text: c }); });
+    function paint() {
+      const set = current[item.name] || [];
+      all.setAttribute("aria-pressed", String(!set.length));
+      chips.forEach(function (ch, i) { ch.setAttribute("aria-pressed", String(set.indexOf(SCHEMA.cities[i]) >= 0)); });
+    }
+    all.addEventListener("click", function () { current[item.name] = []; paint(); refresh(); });
+    chips.forEach(function (ch, i) {
+      ch.addEventListener("click", function () {
+        const city = SCHEMA.cities[i];
+        const set = (current[item.name] || []).slice();
+        const at = set.indexOf(city);
+        if (at >= 0) set.splice(at, 1); else set.push(city);
+        current[item.name] = SCHEMA.cities.filter(function (c) { return set.indexOf(c) >= 0; });
+        paint(); refresh();
+      });
+    });
+    seg.appendChild(all);
+    chips.forEach(function (c) { seg.appendChild(c); });
+    paint();
+    return el("div", { class: "row stack" }, [
+      el("div", { class: "text" }, [el("div", { class: "label", text: item.label }), el("div", { class: "about", text: item.about })]),
+      seg,
+    ]);
+  }
+
+  function render() {
+    if (!SCHEMA) { note("Страница собрана без настроек.", true); return; }
+    if (!initial) {
+      note("Откройте эту страницу кнопкой «🎛 Панель» в меню бота в Telegram — тогда здесь будут ваши настройки.", true);
+      return;
+    }
+    if (packed.s > SCHEMA.version) {
+      note("Эта страница старее бота: самые новые настройки — в «⚙️ Настройки» в чате.", true);
+    }
+    const pause = { name: "paused", kind: "toggle", label: "Уведомления на паузе",
+                    about: "находки не приходят, пока не выключите (автоответ это не трогает)" };
+    app.appendChild(el("h2", { text: "Главное" }));
+    const head = el("div", { class: "card" }, [toggleRow(pause)]);
+    rows.paused = head.firstChild;
+    app.appendChild(head);
+    for (const sec of SCHEMA.sections) {
+      app.appendChild(el("h2", { text: sec.title }));
+      const card = el("div", { class: "card" });
+      for (const item of sec.items) {
+        if (!(item.name in current)) continue;  // бот старее страницы — этой настройки у него нет
+        const row = item.kind === "toggle" ? toggleRow(item) : item.kind === "choice" ? choiceRow(item) : citiesRow(item);
+        if (item.only_if) row.setAttribute("data-only-if", item.only_if);
+        rows[item.name] = row;
+        card.appendChild(row);
+      }
+      app.appendChild(card);
+    }
+    note("Изменения сохраняются кнопкой «Сохранить» внизу. Бот ответит в чате, что изменилось.");
+    if (inTelegram && tg.MainButton) tg.MainButton.onClick(save);
+    saveBtn.addEventListener("click", save);
+    refresh();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
